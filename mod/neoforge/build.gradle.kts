@@ -50,7 +50,7 @@ neoForgeModsToml {
         mixin("dryeye.mixins.json")
         dependencies {
             required("neoforge", "[26.1.2.71,)")
-            required("minecraft", "[26.1,${libs.versions.minecraft.get()}]")
+            required("minecraft", "[26.1,)")
         }
     }
 }

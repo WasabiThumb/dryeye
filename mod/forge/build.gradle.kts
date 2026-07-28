@@ -39,10 +39,7 @@ indra {
 
 tasks.processResources {
     // Inject variables
-    val props = mapOf(
-        "mod_version" to releaseVersion,
-        "mc_version" to libs.versions.minecraft.get()
-    )
+    val props = mapOf("mod_version" to releaseVersion)
     inputs.properties(props)
     filesMatching("**/mods.toml") {
         expand(props)
