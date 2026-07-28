@@ -7,7 +7,6 @@ plugins {
 }
 
 description = "Minecraft client mod for automatic skin blinking (Forge)"
-val releaseName = "dryeye-forge"
 val releaseVersion = if (!indraGit.isPresent || "master" == indraGit.branchName().orNull) {
     "${rootProject.version}"
 } else {
@@ -34,7 +33,7 @@ indra {
         target(25)
     }
     configurePublications {
-        artifactId = releaseName
+        artifactId = "dryeye-mod-forge"
     }
 }
 
@@ -48,33 +47,4 @@ tasks.processResources {
     filesMatching("**/mods.toml") {
         expand(props)
     }
-}
-
-tasks.jar {
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-}
-
-tasks.shadowJar {
-    archiveClassifier = ""
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-    indraGit.applyVcsInformationToManifest(manifest)
-    manifest.attributes["MixinConfigs"] = "dryeye.mixins.json"
-
-    // Forge doesn't like us shading annotations because... something something JPMS?
-    // This doesn't break anything because the annotations don't exist at runtime, but it's strange.
-    exclude("org/intellij/lang/annotations/**/*", "org/jetbrains/**/*", "org/jspecify/**/*")
-}
-
-tasks.assemble {
-    dependsOn(tasks.shadowJar)
-}
-
-tasks.javadocJar {
-    enabled = false
-}
-
-tasks.sourcesJar {
-    enabled = false
 }

@@ -6,7 +6,7 @@ import io.github.wasabithumb.dryeye.config.screen.DryEyeConfigScreen;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-public class DryEyeModMenuApiImpl implements ModMenuApi {
+public class FabricDryEyeModMenuApiImpl implements ModMenuApi {
 
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {

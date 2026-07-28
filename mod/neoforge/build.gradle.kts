@@ -8,7 +8,6 @@ plugins {
 }
 
 description = "Minecraft client mod for automatic skin blinking (NeoForge)"
-val releaseName = "dryeye-neoforge"
 val releaseVersion = if (!indraGit.isPresent || "master" == indraGit.branchName().orNull) {
     "${rootProject.version}"
 } else {
@@ -35,7 +34,7 @@ indra {
         target(25)
     }
     configurePublications {
-        artifactId = releaseName
+        artifactId = "dryeye-mod-neoforge"
     }
 }
 
@@ -54,28 +53,4 @@ neoForgeModsToml {
             required("minecraft", "[26.1,${libs.versions.minecraft.get()}]")
         }
     }
-}
-
-tasks.jar {
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-}
-
-tasks.shadowJar {
-    archiveClassifier = ""
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-    indraGit.applyVcsInformationToManifest(manifest)
-}
-
-tasks.assemble {
-    dependsOn(tasks.shadowJar)
-}
-
-tasks.javadocJar {
-    enabled = false
-}
-
-tasks.sourcesJar {
-    enabled = false
 }

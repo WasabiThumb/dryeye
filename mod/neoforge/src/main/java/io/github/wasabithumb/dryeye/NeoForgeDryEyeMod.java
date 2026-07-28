@@ -1,7 +1,7 @@
 package io.github.wasabithumb.dryeye;
 
 import com.mojang.logging.LogUtils;
-import io.github.wasabithumb.dryeye.config.screen.DryEyeConfigScreenFactory;
+import io.github.wasabithumb.dryeye.config.screen.NeoForgeDryEyeConfigScreenFactory;
 import io.github.wasabithumb.dryeye.manager.NeoForgeDryEyeManager;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -26,7 +26,7 @@ public final class NeoForgeDryEyeMod extends DryEye {
 
     public NeoForgeDryEyeMod(ModContainer container) {
         NeoForge.EVENT_BUS.register(this);
-        container.registerExtensionPoint(IConfigScreenFactory.class, new DryEyeConfigScreenFactory());
+        container.registerExtensionPoint(IConfigScreenFactory.class, new NeoForgeDryEyeConfigScreenFactory());
     }
 
     //

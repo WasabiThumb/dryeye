@@ -7,7 +7,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-public final class DryEyeConfigScreenFactory implements IConfigScreenFactory {
+public final class NeoForgeDryEyeConfigScreenFactory implements IConfigScreenFactory {
 
     @Override
     public Screen createScreen(ModContainer container, @Nullable Screen modListScreen) {

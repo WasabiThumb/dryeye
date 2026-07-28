@@ -6,11 +6,9 @@ plugins {
     alias(libs.plugins.indra.git)
     alias(libs.plugins.ttdev)
     alias(libs.plugins.resource.factory.fabric)
-    alias(libs.plugins.shadow)
 }
 
-description = "Minecraft client mod for automatic skin blinking (Fabric)"
-val releaseName = "dryeye-fabric"
+description = "Minecraft client mod for automatic skin blinking (fabric loader)"
 val releaseVersion = if (!indraGit.isPresent || "master" == indraGit.branchName().orNull) {
     "${rootProject.version}"
 } else {
@@ -40,7 +38,7 @@ indra {
         target(25)
     }
     configurePublications {
-        artifactId = releaseName
+        artifactId = "dryeye-mod-fabric"
     }
 }
 
@@ -54,7 +52,7 @@ fabricModJson {
     author("Xavier Pedraza")
     license("Apache-2.0")
     entrypoint("client", "io.github.wasabithumb.dryeye.FabricDryEyeMod")
-    entrypoint("modmenu", "io.github.wasabithumb.dryeye.integrations.DryEyeModMenuApiImpl")
+    entrypoint("modmenu", "io.github.wasabithumb.dryeye.integrations.FabricDryEyeModMenuApiImpl")
     depends("fabricloader", ">=0.19.0")
     depends("minecraft", "~26.1", "~26.2-alpha", "~26.2")
     depends("java", ">=25")
@@ -65,28 +63,4 @@ fabricModJson {
         sources = "https://github.com/WasabiThumb/dryeye"
         issues = "https://github.com/WasabiThumb/dryeye/issues"
     }
-}
-
-tasks.jar {
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-}
-
-tasks.shadowJar {
-    archiveClassifier = ""
-    archiveBaseName = releaseName
-    archiveVersion = releaseVersion
-    indraGit.applyVcsInformationToManifest(manifest)
-}
-
-tasks.assemble {
-    dependsOn(tasks.shadowJar)
-}
-
-tasks.javadocJar {
-    enabled = false
-}
-
-tasks.sourcesJar {
-    enabled = false
 }

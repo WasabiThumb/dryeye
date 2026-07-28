@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.ttdev)
 }
 
-description = "Minecraft client mod for automatic skin blinking (Base)"
+description = "Minecraft client mod for automatic skin blinking (no loader)"
 
 repositories {
     mavenCentral()
