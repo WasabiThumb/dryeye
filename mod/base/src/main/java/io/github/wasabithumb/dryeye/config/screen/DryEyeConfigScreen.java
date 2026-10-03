@@ -35,7 +35,7 @@ public final class DryEyeConfigScreen extends Screen {
         MethodHandles.Lookup lookup = MethodHandles.lookup();
         MethodHandle mMinecraftSetScreen;
         try {
-            // 26.2
+            // 26.2+
             mMinecraftSetScreen = lookup.findVirtual(
                     Minecraft.class,
                     "setScreenAndShow",

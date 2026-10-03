@@ -54,7 +54,7 @@ fabricModJson {
     entrypoint("client", "io.github.wasabithumb.dryeye.FabricDryEyeMod")
     entrypoint("modmenu", "io.github.wasabithumb.dryeye.integrations.FabricDryEyeModMenuApiImpl")
     depends("fabricloader", ">=0.19.0")
-    depends("minecraft", ">=26.1 <=26.2", ">26.3- <26.3")
+    depends("minecraft", ">=26.1 <=26.3", ">26.4- <26.4")
     depends("java", ">=25")
     depends("fabric-api", "*")
     mixin("dryeye.mixins.json") { environment = Environment.CLIENT }
