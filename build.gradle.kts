@@ -1,6 +1,6 @@
 allprojects {
     group = "io.github.wasabithumb"
-    version = "0.3.1"
+    version = "0.3.2"
 }
 
 plugins {
