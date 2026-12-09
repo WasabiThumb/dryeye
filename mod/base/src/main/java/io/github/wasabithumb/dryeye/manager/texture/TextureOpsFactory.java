@@ -27,11 +27,14 @@ final class TextureOpsFactory {
     //
 
     public static TextureOps newInstance(Minecraft mc) {
+        long version = shard(mc.getLaunchedVersion(), 0, '.');
         Set<String> impls = findImplClasses();
         if (impls.isEmpty()) throw new IllegalStateException("No implementations found");
-
         Throwable error = null;
+
         for (String className : impls) {
+            long implVersion = shard(className, 11, '_');
+            if (version < implVersion) continue;
             Class<?> clazz;
             Constructor<?> con;
             try {
@@ -100,6 +103,24 @@ final class TextureOpsFactory {
         } catch (URISyntaxException ex) {
             throw new IllegalStateException("Code source is not a valid URI", ex);
         }
+    }
+
+    private static long shard(CharSequence src, int offset, char sep) {
+        int[] buf = new int[2];
+        int k = 0;
+        int h = offset;
+        char c;
+        while (h < src.length() && k < 2) {
+            c = src.charAt(h++);
+            if ('0' <= c && c <= '9') {
+                int v = buf[k];
+                v = Math.addExact(Math.multiplyExact(10, v), c - '0');
+                buf[k] = v;
+            } else if (c == sep) {
+                k++;
+            }
+        }
+        return ((long) buf[0] << 32) | ((long) buf[1]);
     }
 
     //
