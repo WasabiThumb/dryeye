@@ -11,7 +11,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.invoke.MethodHandle;
 
 /**
@@ -35,17 +34,36 @@ final class TextureOps_26_1 extends InvokeTextureOps<TextureOps_26_1.Handles> {
 
     @Override
     public @Nullable NativeImage download(Identifier identifier) throws IOException {
-        Object texture = call(this.handles.mTextureManagerGetTexture, this.mc.getTextureManager(), identifier);
+        Object texture;
+        try {
+            texture = this.handles.mTextureManagerGetTexture.invoke(this.mc.getTextureManager(), identifier);
+        } catch (Throwable t) {
+            handleInvokeError(t);
+            return null;
+        }
         if (this.handles.cSimpleTexture.isInstance(texture)) {
             Object contents;
             try {
-                contents = call(this.handles.mSimpleTextureLoadContents, texture, this.mc.getResourceManager());
-            } catch (UncheckedIOException ex) {
-                throw ex.getCause();
+                contents = this.handles.mSimpleTextureLoadContents.invoke(texture, this.mc.getResourceManager());
+            } catch (Throwable t) {
+                if (t instanceof IOException io) throw io;
+                handleInvokeError(t);
+                return null;
             }
-            return (NativeImage) call(this.handles.mTextureContentsImage, contents);
+            try {
+                return (NativeImage) this.handles.mTextureContentsImage.invoke(contents);
+            } catch (Throwable t) {
+                handleInvokeError(t);
+                return null;
+            }
         } else if (this.handles.cDynamicTexture.isInstance(texture)) {
-            NativeImage src = (NativeImage) call(this.handles.mDynamicTextureGetPixels, texture);
+            NativeImage src;
+            try {
+                src = (NativeImage) this.handles.mDynamicTextureGetPixels.invoke(texture);
+            } catch (Throwable t) {
+                handleInvokeError(t);
+                return null;
+            }
             NativeImage dest = new NativeImage(src.format(), src.getWidth(), src.getHeight(), false);
             dest.copyFrom(src);
             return dest;
@@ -56,15 +74,23 @@ final class TextureOps_26_1 extends InvokeTextureOps<TextureOps_26_1.Handles> {
 
     @Override
     public void upload(Identifier identifier, NativeImage texture) {
-        Object rt = call(this.handles.mDynamicTextureNew, identifier.toString(), texture.getWidth(), texture.getHeight(), false);
-        call(this.handles.mDynamicTextureSetPixels, rt, texture);
-        call(this.handles.mDynamicTextureUpload, rt);
-        call(this.handles.mTextureManagerRegister, this.mc.getTextureManager(), identifier, rt);
+        try {
+            Object rt = this.handles.mDynamicTextureNew.invoke(identifier.toString(), texture.getWidth(), texture.getHeight(), false);
+            this.handles.mDynamicTextureSetPixels.invoke(rt, texture);
+            this.handles.mDynamicTextureUpload.invoke(rt);
+            this.handles.mTextureManagerRegister.invoke(this.mc.getTextureManager(), identifier, rt);
+        } catch (Throwable t) {
+            handleInvokeError(t);
+        }
     }
 
     @Override
     public void release(Identifier identifier) {
-        call(this.handles.mTextureManagerRelease, this.mc.getTextureManager(), identifier);
+        try {
+            this.handles.mTextureManagerRelease.invoke(this.mc.getTextureManager(), identifier);
+        } catch (Throwable t) {
+            handleInvokeError(t);
+        }
     }
 
     //

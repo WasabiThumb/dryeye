@@ -2,12 +2,11 @@ package io.github.wasabithumb.dryeye.manager.texture;
 
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Range;
-import org.jetbrains.annotations.UnknownNullability;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.annotation.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -19,140 +18,12 @@ import java.util.*;
 @ApiStatus.Internal
 abstract class InvokeTextureOps<H extends Record> extends TextureOps {
 
-    private static final Map<Class<?>, Class<?>> UNBOX_LUT;
-    static {
-        Map<Class<?>, Class<?>> lut = new IdentityHashMap<>(9);
-        lut.put(Boolean.class, Boolean.TYPE);
-        lut.put(Byte.class, Byte.TYPE);
-        lut.put(Short.class, Short.TYPE);
-        lut.put(Character.class, Character.TYPE);
-        lut.put(Integer.class, Integer.TYPE);
-        lut.put(Long.class, Long.TYPE);
-        lut.put(Float.class, Float.TYPE);
-        lut.put(Double.class, Double.TYPE);
-        lut.put(Void.class, Void.TYPE);
-        UNBOX_LUT = Collections.unmodifiableMap(lut);
-    }
-
-    private static Class<?> boxType(Class<?> c) {
-        if (c.isArray()) return boxType(c.componentType()).arrayType();
-        if (!c.isPrimitive()) return c;
-        return switch (c.getName().charAt(0)) {
-            case 'b' -> Boolean.TYPE.equals(c) ? Boolean.class : Byte.class;
-            case 'c' -> Character.class;
-            case 's' -> Short.class;
-            case 'i' -> Integer.class;
-            case 'l' -> Long.class;
-            case 'f' -> Float.class;
-            case 'd' -> Double.class;
-            case 'v' -> Void.class;
-            default -> throw new IllegalStateException("Unreachable code");
-        };
-    }
-
-    private static Class<?> unboxType(Class<?> c) {
-        if (c.isArray()) return unboxType(c.componentType()).arrayType();
-        if (c.isPrimitive()) return c;
-        Class<?> unboxed = UNBOX_LUT.get(c);
-        return unboxed == null ? c : unboxed;
-    }
-
-    private static Class<?> resolveType(Lookup.Type src, MethodHandles.Lookup lookup) {
-        Class<?> c;
-        if (src.name().isEmpty()) {
-            c = src.value();
-        } else {
-            ClassLoader cl = Thread.currentThread().getContextClassLoader();
-            if (cl == null) cl = ClassLoader.getSystemClassLoader();
-            try {
-                c = lookup.findClass(src.name());
-            } catch (ClassNotFoundException ex) {
-                throw new IllegalStateException("Unresolvable type", ex);
-            } catch (IllegalAccessException ex) {
-                throw new IllegalStateException("Class is not accessible to caller", ex);
-            } catch (LinkageError ex) {
-                throw new IllegalStateException("Class failed to link", ex);
-            }
-            if (!Object.class.equals(src.value()) && !src.value().isAssignableFrom(c)) {
-                throw new IllegalStateException("Constraint " + src.value().getName() +
-                        " does not match named type " + c.getName());
-            }
-        }
-        boolean primitive = src.isPrimitive();
-        if (primitive != c.isPrimitive()) {
-            c = primitive ? unboxType(c) : boxType(c);
-        }
-        for (int i = 0; i < src.array(); i++) {
-            c = c.arrayType();
-        }
-        return c;
-    }
-
-    private static MethodHandle resolveMethod(Lookup.Method src, MethodHandles.Lookup lookup) {
-        Class<?> in = resolveType(src.in(), lookup);
-        Class<?> rType = resolveType(src.returnType(), lookup);
-        int paramCount = src.parameterTypes().length;
-
-        MethodType type;
-        if (paramCount == 0) {
-            type = MethodType.methodType(rType);
-        } else {
-            Class<?>[] pTypes = new Class<?>[paramCount];
-            for (int i = 0; i < paramCount; i++) pTypes[i] = resolveType(src.parameterTypes()[i], lookup);
-            type = MethodType.methodType(rType, pTypes);
-        }
-
-        try {
-            return src.isStatic() ?
-                    lookup.findStatic(in, src.name(), type) :
-                    lookup.findVirtual(in, src.name(), type);
-        } catch (NoSuchMethodException ex) {
-            throw new IllegalStateException("Unresolvable method", ex);
-        } catch (IllegalAccessException ex) {
-            throw new IllegalStateException("Method is not accessible to caller", ex);
-        }
-    }
-
-    private static MethodHandle resolveConstructor(Lookup.Constructor src, MethodHandles.Lookup lookup) {
-        Class<?> in = resolveType(src.in(), lookup);
-        MethodType type;
-        int paramCount = src.parameterTypes().length;
-
-        if (paramCount == 0) {
-            type = MethodType.methodType(Void.TYPE);
-        } else {
-            Class<?>[] pTypes = new Class<?>[paramCount];
-            for (int i = 0; i < paramCount; i++) pTypes[i] = resolveType(src.parameterTypes()[i], lookup);
-            type = MethodType.methodType(Void.TYPE, pTypes);
-        }
-
-        try {
-            return lookup.findConstructor(in, type);
-        } catch (NoSuchMethodException ex) {
-            throw new IllegalStateException("Unresolvable constructor", ex);
-        } catch (IllegalAccessException ex) {
-            throw new IllegalStateException("Constructor is not accessible to caller", ex);
-        }
-    }
-
-    private static <I extends Member & AnnotatedElement> WrappedLookup<?> findLookup(I member) {
-        WrappedLookup<?> ret = null;
+    private static <I extends Member & AnnotatedElement> WrappedLookup<?, ?> findLookup(I member) {
+        WrappedLookup<?, ?> ret = null;
 
         for (Annotation a : member.getDeclaredAnnotations()) {
-            Class<? extends Annotation> ac = a.annotationType();
-            if (!Lookup.class.equals(ac.getDeclaringClass())) continue;
-
-            WrappedLookup<?> next;
-            if (Lookup.Type.class.isAssignableFrom(ac)) {
-                next = new WrappedLookup.Type((Lookup.Type) a);
-            } else if (Lookup.Method.class.isAssignableFrom(ac)) {
-                next = new WrappedLookup.Method((Lookup.Method) a);
-            } else if (Lookup.Constructor.class.isAssignableFrom(ac)) {
-                next = new WrappedLookup.Constructor((Lookup.Constructor) a);
-            } else {
-                throw new IllegalStateException("Unhandled lookup annotation: " + ac.getName());
-            }
-
+            WrappedLookup<?, ?> next = WrappedLookup.receive(a);
+            if (next == null) continue;
             if (ret == null) {
                 ret = next;
                 continue;
@@ -173,45 +44,21 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
         RecordComponent[] rc = clazz.getRecordComponents();
         if (rc == null) throw new IllegalStateException("Class " + clazz.getName() + " is not a record");
 
-        Map<WrappedLookup<?>, Object> valueCache = HashMap.newHashMap(rc.length);
+        Map<WrappedLookup<?, ?>, Object> valueCache = HashMap.newHashMap(rc.length);
         Class<?>[] ctorTypes = new Class<?>[rc.length];
         Object[] ctorParams = new Object[rc.length];
         for (int i = 0; i < rc.length; i++) {
             RecordComponent component = rc[i];
             Class<?> type = component.getType();
-            WrappedLookup<?> a = findLookup(component.getAccessor());
-            Object value = valueCache.get(a);
-            if (value == null) {
-                value = switch (a) {
-                    case WrappedLookup.Type t -> {
-                        if (!Class.class.isAssignableFrom(type)) {
-                            throw new IllegalStateException("Component " + component.getName() +
-                                    " @Lookup.Type annotation is of type " + type.getName() +
-                                    " (expected Class)");
-                        }
-                        yield resolveType(t.value, lookup);
-                    }
-                    case WrappedLookup.Method m -> {
-                        if (!MethodHandle.class.isAssignableFrom(type)) {
-                            throw new IllegalStateException("Component " + component.getName() +
-                                    " @Lookup.Method annotation is of type " + type.getName() +
-                                    " (expected MethodHandle)");
-                        }
-                        yield resolveMethod(m.value, lookup);
-                    }
-                    case WrappedLookup.Constructor c -> {
-                        if (!MethodHandle.class.isAssignableFrom(type)) {
-                            throw new IllegalStateException("Component " + component.getName() +
-                                    " @Lookup.Method annotation is of type " + type.getName() +
-                                    " (expected MethodHandle)");
-                        }
-                        yield resolveConstructor(c.value, lookup);
-                    }
-                };
-                valueCache.put(a, value);
+            WrappedLookup<?, ?> wrapper = findLookup(component.getAccessor());
+            Class<?> wrapperType = wrapper.resolvedType();
+            if (!type.isAssignableFrom(wrapperType)) {
+                throw new IllegalStateException("Component \"" + component.getName() + "\" when annotated with " +
+                        wrapper.value.annotationType().getName() + " must be of type " + wrapperType.getName() +
+                        " (is " + type.getName() + ")");
             }
             ctorTypes[i] = type;
-            ctorParams[i] = value;
+            ctorParams[i] = valueCache.computeIfAbsent(wrapper, (w) -> w.resolve(lookup));
         }
 
         Constructor<? extends R> ctor;
@@ -243,17 +90,11 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
         }
     }
 
-    protected static @UnknownNullability Object call(MethodHandle handle, Object... args) {
-        try {
-            return handle.invoke(args);
-        } catch (Throwable t) {
-            switch (t) {
-                case RuntimeException re -> throw re;
-                case Error re -> throw re;
-                case IOException e -> throw new UncheckedIOException(e);
-                default -> throw new IllegalStateException("Invocation raised a checked exception", t);
-            }
-        }
+    @Contract("_ -> fail")
+    protected static void handleInvokeError(Throwable t) {
+        if (t instanceof RuntimeException re) throw re;
+        if (t instanceof Error re) throw re;
+        throw new IllegalStateException("Invocation raised a checked exception", t);
     }
 
     //
@@ -306,7 +147,94 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
 
     }
 
-    private static sealed abstract class WrappedLookup<T extends Annotation> {
+    private static sealed abstract class WrappedLookup<T extends Annotation, O> {
+
+        @SuppressWarnings("unchecked")
+        public static <T extends Annotation> @Nullable WrappedLookup<T, ?> receive(T annotation) {
+            if (!Lookup.class.equals(annotation.annotationType().getDeclaringClass())) return null;
+            return (WrappedLookup<T, ?>) switch (annotation) {
+                case Lookup.Type qual -> new Type(qual);
+                case Lookup.Method qual -> new Method(qual);
+                case Lookup.Constructor qual -> new Constructor(qual);
+                default -> throw new IllegalStateException("Unhandled Lookup annotation: " +
+                        annotation.annotationType().getName());
+            };
+        }
+
+        private static final Map<Class<?>, Class<?>> UNBOX_LUT;
+        static {
+            Map<Class<?>, Class<?>> lut = new IdentityHashMap<>(9);
+            lut.put(Boolean.class, Boolean.TYPE);
+            lut.put(Byte.class, Byte.TYPE);
+            lut.put(Short.class, Short.TYPE);
+            lut.put(Character.class, Character.TYPE);
+            lut.put(Integer.class, Integer.TYPE);
+            lut.put(Long.class, Long.TYPE);
+            lut.put(Float.class, Float.TYPE);
+            lut.put(Double.class, Double.TYPE);
+            lut.put(Void.class, Void.TYPE);
+            UNBOX_LUT = Collections.unmodifiableMap(lut);
+        }
+
+        private static Class<?> boxType(Class<?> c) {
+            if (c.isArray()) return boxType(c.componentType()).arrayType();
+            if (!c.isPrimitive()) return c;
+            return switch (c.getName().charAt(0)) {
+                case 'b' -> Boolean.TYPE.equals(c) ? Boolean.class : Byte.class;
+                case 'c' -> Character.class;
+                case 's' -> Short.class;
+                case 'i' -> Integer.class;
+                case 'l' -> Long.class;
+                case 'f' -> Float.class;
+                case 'd' -> Double.class;
+                case 'v' -> Void.class;
+                default -> throw new IllegalStateException("Unreachable code");
+            };
+        }
+
+        private static Class<?> unboxType(Class<?> c) {
+            if (c.isArray()) return unboxType(c.componentType()).arrayType();
+            if (c.isPrimitive()) return c;
+            Class<?> unboxed = UNBOX_LUT.get(c);
+            return unboxed == null ? c : unboxed;
+        }
+
+        private static Class<?> resolveType(Lookup.Type src, MethodHandles.Lookup lookup) {
+            Class<?> c;
+            if (src.name().isEmpty()) {
+                c = src.value();
+            } else {
+                try {
+                    c = lookup.findClass(src.name());
+                } catch (ClassNotFoundException ex) {
+                    throw new IllegalStateException("Unresolvable type", ex);
+                } catch (IllegalAccessException ex) {
+                    throw new IllegalStateException("Class is not accessible to caller", ex);
+                } catch (LinkageError ex) {
+                    throw new IllegalStateException("Class failed to link", ex);
+                }
+                if (!Object.class.equals(src.value()) && !src.value().isAssignableFrom(c)) {
+                    throw new IllegalStateException("Constraint " + src.value().getName() +
+                            " does not match named type " + c.getName());
+                }
+            }
+            boolean primitive = src.isPrimitive();
+            if (primitive != c.isPrimitive()) {
+                c = primitive ? unboxType(c) : boxType(c);
+            }
+            for (int i = 0; i < src.array(); i++) {
+                c = c.arrayType();
+            }
+            return c;
+        }
+
+        private static MethodType composeSignature(Class<?> rType, Lookup.Type[] params, MethodHandles.Lookup lookup) {
+            int paramCount = params.length;
+            if (paramCount == 0) return MethodType.methodType(rType);
+            Class<?>[] paramTypes = new Class<?>[paramCount];
+            for (int i = 0; i < paramCount; i++) paramTypes[i] = resolveType(params[i], lookup);
+            return MethodType.methodType(rType, paramTypes);
+        }
 
         protected static int hashType(Lookup.Type t) {
             int h = 7;
@@ -339,15 +267,30 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
             this.value = value;
         }
 
+        public abstract Class<? super O> resolvedType();
+
+        public abstract O resolve(MethodHandles.Lookup lookup);
+
         //
 
-        static final class Type extends WrappedLookup<Lookup.Type> {
+        static final class Type extends WrappedLookup<Lookup.Type, Class<?>> {
 
             Type(Lookup.Type value) {
                 super(value);
             }
 
             //
+
+
+            @Override
+            public Class<? super Class<?>> resolvedType() {
+                return Class.class;
+            }
+
+            @Override
+            public Class<?> resolve(MethodHandles.Lookup lookup) {
+                return resolveType(this.value, lookup);
+            }
 
             @Override
             public int hashCode() {
@@ -363,13 +306,41 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
 
         }
 
-        static final class Method extends WrappedLookup<Lookup.Method> {
+        static final class Method extends WrappedLookup<Lookup.Method, MethodHandle> {
 
             Method(Lookup.Method value) {
                 super(value);
             }
 
             //
+
+
+            @Override
+            public Class<MethodHandle> resolvedType() {
+                return MethodHandle.class;
+            }
+
+            @Override
+            public MethodHandle resolve(MethodHandles.Lookup lookup) {
+                Class<?> in = resolveType(this.value.in(), lookup);
+                String name = this.value.name();
+                MethodType type = composeSignature(
+                        resolveType(this.value.returnType(), lookup),
+                        this.value.parameterTypes(),
+                        lookup
+                );
+                try {
+                    return this.value.isStatic() ?
+                            lookup.findStatic(in, name, type) :
+                            lookup.findVirtual(in, name, type);
+                } catch (NoSuchMethodException ex) {
+                    throw new IllegalStateException("Method with name \"" + name + "\" in " +
+                            in.getName() + " not found", ex);
+                } catch (IllegalAccessException ex) {
+                    throw new IllegalStateException("Method with name \"" + name + "\" in " +
+                            in.getName() + " is inaccessible to caller", ex);
+                }
+            }
 
             @Override
             public int hashCode() {
@@ -401,13 +372,32 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
 
         }
 
-        static final class Constructor extends WrappedLookup<Lookup.Constructor> {
+        static final class Constructor extends WrappedLookup<Lookup.Constructor, MethodHandle> {
 
             Constructor(Lookup.Constructor value) {
                 super(value);
             }
 
             //
+
+            @Override
+            public Class<MethodHandle> resolvedType() {
+                return MethodHandle.class;
+            }
+
+            @Override
+            public MethodHandle resolve(MethodHandles.Lookup lookup) {
+                Class<?> in = resolveType(this.value.in(), lookup);
+                MethodType type = composeSignature(Void.TYPE, this.value.parameterTypes(), lookup);
+                try {
+                    return lookup.findConstructor(in, type);
+                } catch (NoSuchMethodException ex) {
+                    throw new IllegalStateException("Constructor in " + in.getName() + " not found", ex);
+                } catch (IllegalAccessException ex) {
+                    throw new IllegalStateException("Constructor in " + in.getName() +
+                            " is inaccessible to caller", ex);
+                }
+            }
 
             @Override
             public int hashCode() {
