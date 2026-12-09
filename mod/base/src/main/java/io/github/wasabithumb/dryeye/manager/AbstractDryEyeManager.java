@@ -7,15 +7,12 @@ import io.github.wasabithumb.dryeye.face.Face;
 import io.github.wasabithumb.dryeye.face.NativeImageFace;
 import io.github.wasabithumb.dryeye.face.eye.EyeScheme;
 import io.github.wasabithumb.dryeye.face.eye.EyeSchemes;
+import io.github.wasabithumb.dryeye.manager.texture.TextureOps;
 import io.github.wasabithumb.dryeye.util.LongSamplers;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.SimpleTexture;
-import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -39,6 +36,7 @@ abstract class AbstractDryEyeManager implements DryEyeManager {
     //
 
     private final Minecraft mc;
+    private final TextureOps tex;
     private final Logger logger;
     private final Path configPath;
     private final Int2ObjectMap<Entry> cache;
@@ -46,6 +44,7 @@ abstract class AbstractDryEyeManager implements DryEyeManager {
 
     protected AbstractDryEyeManager(Minecraft mc, Logger logger, Path configPath) {
         this.mc = mc;
+        this.tex = TextureOps.create(mc);
         this.logger = logger;
         this.configPath = configPath;
         this.cache = new Int2ObjectOpenHashMap<>();
@@ -122,7 +121,7 @@ abstract class AbstractDryEyeManager implements DryEyeManager {
             if (next.pollMark()) continue;
             this.logger.debug("Clearing cache entry for entity ID {}", next.id());
             iterator.remove();
-            this.mc.getTextureManager().release(next.modifiedSkin());
+            this.tex.release(next.modifiedSkin());
         }
     }
 
@@ -143,38 +142,27 @@ abstract class AbstractDryEyeManager implements DryEyeManager {
             }
 
             Identifier target = generateIdentifier(id, skin);
-            DynamicTexture texture = new DynamicTexture(target.toString(), surface.getWidth(), surface.getHeight(), false);
-            texture.setPixels(surface);
-            texture.upload();
-            this.mc.getTextureManager().register(target, texture);
+            this.tex.upload(target, surface);
             this.logger.debug("Generated blink variant {} for entity ID {} with skin {}", target, id, skin);
             return target;
         }
     }
 
     private @Nullable NativeImage loadNativeImage(Identifier identifier) {
-        AbstractTexture texture = this.mc.getTextureManager().getTexture(identifier);
-        if (texture instanceof SimpleTexture simple) {
-            TextureContents contents;
-            try {
-                contents = simple.loadContents(this.mc.getResourceManager());
-            } catch (IOException e) {
-                this.logger.atError()
-                        .setCause(e)
-                        .setMessage("Failed to load texture " + identifier)
-                        .log();
-                return null;
-            }
-            return contents.image();
-        } else if (texture instanceof DynamicTexture dynamic) {
-            NativeImage src = dynamic.getPixels();
-            NativeImage dest = new NativeImage(src.format(), src.getWidth(), src.getHeight(), false);
-            dest.copyFrom(src);
-            return dest;
-        } else {
-            this.logger.error("Texture {} is not loadable", identifier);
+        NativeImage image;
+        try {
+            image = this.tex.download(identifier);
+        } catch (IOException e) {
+            this.logger.atError()
+                    .setCause(e)
+                    .setMessage("Failed to load texture " + identifier)
+                    .log();
             return null;
         }
+        if (image == null) {
+            this.logger.error("Texture {} is not loadable", identifier);
+        }
+        return image;
     }
 
     private boolean checkMismatchAndDiscard(Entry entry, Identifier skin) {
