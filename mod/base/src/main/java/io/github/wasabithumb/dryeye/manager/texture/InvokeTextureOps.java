@@ -348,6 +348,7 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
                 h = 31 * h + hashType(this.value.in());
                 h = 31 * h + this.value.name().hashCode();
                 h = 31 * h + Boolean.hashCode(this.value.isStatic());
+                h = 31 * h + hashType(this.value.returnType());
                 for (Lookup.Type t : this.value.parameterTypes()) {
                     h = 31 * h + hashType(t);
                 }
@@ -361,6 +362,7 @@ abstract class InvokeTextureOps<H extends Record> extends TextureOps {
                 if (!eqType(this.value.in(), other.value.in())) return false;
                 if (!this.value.name().equals(other.value.name())) return false;
                 if (this.value.isStatic() != other.value.isStatic()) return false;
+                if (!this.value.returnType().equals(other.value.returnType())) return false;
                 Lookup.Type[] at = this.value.parameterTypes();
                 Lookup.Type[] bt = other.value.parameterTypes();
                 if (at.length != bt.length) return false;

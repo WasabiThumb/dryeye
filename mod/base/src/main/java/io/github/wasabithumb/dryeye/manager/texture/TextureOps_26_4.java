@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import io.github.wasabithumb.dryeye.util.Pinned;
@@ -42,37 +43,35 @@ final class TextureOps_26_4 extends TextureOps {
     public @Nullable NativeImage download(Identifier identifier) {
         TextureHandle handle = this.mc.getTextureManager().getTexture(identifier);
         GpuTexture texture = handle.textureView().texture();
-
-        // Process texture format
-        GpuFormat format = texture.getFormat();
-        GpuFormat.ComponentType component = format.componentType();
-        int componentCount = format.componentCount();
-        boolean alpha = componentCount == 4;
-        if ((GpuFormat.ComponentType.SINT_8 != component &&
-                GpuFormat.ComponentType.UINT_8 != component) ||
-                (!alpha && componentCount != 3)
-        ) {
-            // don't feel like implementing color models other than
-            // RGB8 and RGBA8 if I don't actually have to
+        if ((texture.usage() & GpuTexture.USAGE_COPY_SRC) == 0) {
+            // texture cannot be copied (TextureResourcesMixin is supposed to forbid this)
             return null;
         }
 
-        // Download texture
+        // Convert and download texture
         GpuDevice device = RenderSystem.getDevice();
-        int bpp = texture.getFormat().blockSize();
         int w = texture.getWidth(0);
         int h = texture.getHeight(0);
-        int totalBytes = Math.toIntExact((long) bpp * w * h);
+        int rgbaBytes = Math.toIntExact(4L * w * h);
         try (GpuBuffer buffer = device.createBuffer(
                 identifier::toString,
                 GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
-                totalBytes
-        )) {
-            device.createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, 0);
+                rgbaBytes);
+             GpuTexture scratch = device.createTexture(
+                     identifier::toString,
+                     GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST,
+                     GpuFormat.RGBA8_UINT,
+                     w, h,
+                     1, 1)
+        ) {
+            CommandEncoder ce = device.createCommandEncoder();
+            ce.copyTextureToTexture(texture, scratch, 0, 0, 0, 0, 0, w, h);
+            ce.copyTextureToBuffer(scratch, buffer, 0L, 0);
+            ce.submit();
             try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
                 ByteBuffer src = view.data();
-                NativeImage ret = new NativeImage(alpha ? NativeImage.Format.RGBA : NativeImage.Format.RGB, w, h, false);
-                ret.getPixelBytes().put(0, src, 0, totalBytes);
+                NativeImage ret = new NativeImage(NativeImage.Format.RGBA, w, h, false);
+                ret.getPixelBytes().put(0, src, 0, rgbaBytes);
                 return ret;
             }
         }
@@ -94,10 +93,11 @@ final class TextureOps_26_4 extends TextureOps {
 
     @Override
     public void release(Identifier identifier) {
+        boolean owned = false;
         try {
-            this.mc.getTextureManager().release(identifier);
+            owned = this.resources.release(identifier);
         } finally {
-            this.resources.release(identifier);
+            if (owned) this.mc.getTextureManager().release(identifier);
         }
     }
 
@@ -126,9 +126,10 @@ final class TextureOps_26_4 extends TextureOps {
             this.poll();
         }
 
-        public synchronized void release(Identifier identifier) {
-            if (this.entries.remove(identifier) == null) return;
+        public synchronized boolean release(Identifier identifier) {
+            if (this.entries.remove(identifier) == null) return false;
             this.poll();
+            return true;
         }
 
         private synchronized void poll() {
